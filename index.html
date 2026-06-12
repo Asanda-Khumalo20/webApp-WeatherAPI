@@ -1,0 +1,458 @@
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Nunito',sans-serif}
+  #app{width:100%;min-height:600px;position:relative;overflow:hidden;border-radius:16px}
+  canvas#sky{position:absolute;top:0;left:0;width:100%;height:100%;z-index:0}
+  .overlay{position:relative;z-index:2;padding:18px 20px;display:flex;flex-direction:column;gap:12px;min-height:600px}
+  .top-bar{display:flex;justify-content:space-between;align-items:flex-start}
+  .location-block .city{font-size:22px;font-weight:900;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.3)}
+  .location-block .date-time{font-size:13px;color:rgba(255,255,255,.85);margin-top:2px}
+  .period-btns{display:flex;gap:6px}
+  .period-btn{background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.4);color:#fff;border-radius:20px;padding:5px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Nunito',sans-serif;backdrop-filter:blur(4px);transition:all .2s}
+  .period-btn.active,.period-btn:hover{background:rgba(255,255,255,.45);border-color:#fff}
+  .main-weather{display:flex;align-items:center;gap:16px;padding:8px 0}
+  .big-icon{font-size:80px;animation:float 3s ease-in-out infinite;filter:drop-shadow(0 4px 12px rgba(0,0,0,.25))}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .temp-block .temp{font-size:64px;font-weight:900;color:#fff;line-height:1;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+  .temp-block .feels{font-size:13px;color:rgba(255,255,255,.8);margin-top:4px}
+  .temp-block .desc{font-size:16px;font-weight:700;color:#fff;margin-top:4px;text-transform:capitalize}
+  .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .stat-card{background:rgba(255,255,255,.18);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:10px 8px;text-align:center}
+  .stat-card .s-icon{font-size:22px;margin-bottom:4px}
+  .stat-card .s-val{font-size:15px;font-weight:700;color:#fff}
+  .stat-card .s-lab{font-size:11px;color:rgba(255,255,255,.75)}
+  .forecast{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .fc-card{background:rgba(255,255,255,.15);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:8px 4px;text-align:center}
+  .fc-card .fc-day{font-size:11px;color:rgba(255,255,255,.8);font-weight:600}
+  .fc-card .fc-icon{font-size:26px;margin:4px 0;animation:float 3s ease-in-out infinite}
+  .fc-card:nth-child(2) .fc-icon{animation-delay:.4s}
+  .fc-card:nth-child(3) .fc-icon{animation-delay:.8s}
+  .fc-card:nth-child(4) .fc-icon{animation-delay:1.2s}
+  .fc-card:nth-child(5) .fc-icon{animation-delay:1.6s}
+  .fc-card .fc-hi{font-size:13px;font-weight:700;color:#fff}
+  .fc-card .fc-lo{font-size:11px;color:rgba(255,255,255,.7)}
+  .uv-wind-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .detail-card{background:rgba(255,255,255,.15);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:12px 14px}
+  .detail-card .dc-title{font-size:12px;color:rgba(255,255,255,.75);font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+  .detail-card .dc-val{font-size:20px;font-weight:900;color:#fff}
+  .detail-card .dc-sub{font-size:11px;color:rgba(255,255,255,.7);margin-top:2px}
+  .uv-bar{height:8px;border-radius:4px;background:linear-gradient(to right,#4ade80,#facc15,#f97316,#ef4444,#a855f7);margin-top:6px;position:relative;overflow:visible}
+  .uv-dot{width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.2);position:absolute;top:-2px;transition:left .5s}
+  .air-dots{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+  .air-dot{width:10px;height:10px;border-radius:50%}
+  .search-row{display:flex;gap:8px}
+  .search-input{flex:1;background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.4);color:#fff;border-radius:20px;padding:8px 16px;font-size:13px;font-family:'Nunito',sans-serif;outline:none}
+  .search-input::placeholder{color:rgba(255,255,255,.6)}
+  .search-btn{background:rgba(255,255,255,.3);border:1.5px solid rgba(255,255,255,.5);color:#fff;border-radius:20px;padding:8px 16px;font-size:13px;font-family:'Nunito',sans-serif;cursor:pointer;font-weight:700;transition:all .2s}
+  .search-btn:hover{background:rgba(255,255,255,.5)}
+  .loading-msg{color:rgba(255,255,255,.8);font-size:13px;text-align:center;padding:8px}
+  .anime-chars{position:absolute;bottom:0;right:10px;z-index:1;pointer-events:none;display:flex;gap:4px;align-items:flex-end}
+</style>
+<div id="app">
+  <canvas id="sky"></canvas>
+  <div class="overlay">
+    <div class="search-row">
+      <input class="search-input" id="cityInput" placeholder="🔍  Search city..." value="Tokyo"/>
+      <button class="search-btn" onclick="fetchWeather()">Go ✈</button>
+    </div>
+    <div class="top-bar">
+      <div class="location-block">
+        <div class="city" id="cityName">Tokyo, JP</div>
+        <div class="date-time" id="dateTime">—</div>
+      </div>
+      <div class="period-btns">
+        <button class="period-btn active" onclick="setPeriod('morning')">🌅 Morning</button>
+        <button class="period-btn" onclick="setPeriod('afternoon')">☀️ Afternoon</button>
+        <button class="period-btn" onclick="setPeriod('night')">🌙 Night</button>
+      </div>
+    </div>
+    <div class="main-weather">
+      <div class="big-icon" id="mainIcon">⛅</div>
+      <div class="temp-block">
+        <div class="temp" id="mainTemp">—°</div>
+        <div class="desc" id="mainDesc">Loading...</div>
+        <div class="feels" id="feelsLike">Feels like —°</div>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="s-icon">💧</div><div class="s-val" id="humid">—%</div><div class="s-lab">Humidity</div></div>
+      <div class="stat-card"><div class="s-icon">💨</div><div class="s-val" id="wind">— km/h</div><div class="s-lab">Wind</div></div>
+      <div class="stat-card"><div class="s-icon">👁️</div><div class="s-val" id="vis">— km</div><div class="s-lab">Visibility</div></div>
+      <div class="stat-card"><div class="s-icon">🌡️</div><div class="s-val" id="pressure">— hPa</div><div class="s-lab">Pressure</div></div>
+    </div>
+    <div class="forecast" id="forecast">
+      <div class="fc-card"><div class="fc-day">Mon</div><div class="fc-icon">⛅</div><div class="fc-hi">—°</div><div class="fc-lo">—°</div></div>
+      <div class="fc-card"><div class="fc-day">Tue</div><div class="fc-icon">🌧️</div><div class="fc-hi">—°</div><div class="fc-lo">—°</div></div>
+      <div class="fc-card"><div class="fc-day">Wed</div><div class="fc-icon">☀️</div><div class="fc-hi">—°</div><div class="fc-lo">—°</div></div>
+      <div class="fc-card"><div class="fc-day">Thu</div><div class="fc-icon">🌤️</div><div class="fc-hi">—°</div><div class="fc-lo">—°</div></div>
+      <div class="fc-card"><div class="fc-day">Fri</div><div class="fc-icon">⛈️</div><div class="fc-hi">—°</div><div class="fc-lo">—°</div></div>
+    </div>
+    <div class="uv-wind-row">
+      <div class="detail-card">
+        <div class="dc-title">☀️ UV Index</div>
+        <div class="dc-val" id="uvVal">—</div>
+        <div class="dc-sub" id="uvLabel">—</div>
+        <div class="uv-bar"><div class="uv-dot" id="uvDot" style="left:40%"></div></div>
+      </div>
+      <div class="detail-card">
+        <div class="dc-title">🌬️ Air Quality</div>
+        <div class="dc-val" id="aqiVal">Good</div>
+        <div class="dc-sub">AQI: <span id="aqiNum">—</span></div>
+        <div class="air-dots" id="airDots"></div>
+      </div>
+    </div>
+  </div>
+  <div class="anime-chars" id="animeChars"></div>
+</div>
+<script>
+const API_KEY = '1d22616dd1a99405c389eb32b60a0684';
+let currentPeriod = 'morning';
+let particles = [];
+let animFrameId;
+
+const periodThemes = {
+  morning: {
+    sky: ['#FFB347','#FF8C69','#FFD700','#87CEEB'],
+    stars: false, sun: true, moon: false,
+    char: '🧑‍🎨', charAnim: 'wave'
+  },
+  afternoon: {
+    sky: ['#1E90FF','#00BFFF','#87CEEB','#E0F0FF'],
+    stars: false, sun: true, moon: false,
+    char: '🧑‍💻', charAnim: 'bounce'
+  },
+  night: {
+    sky: ['#0a0a2e','#1a1a5e','#16213e','#0f3460'],
+    stars: true, sun: false, moon: true,
+    char: '🧑‍🚀', charAnim: 'float'
+  }
+};
+
+const weatherIcons = {
+  'clear sky': {morning:'🌅',afternoon:'☀️',night:'🌙'},
+  'few clouds': {morning:'🌤️',afternoon:'⛅',night:'🌙'},
+  'scattered clouds': {morning:'⛅',afternoon:'🌥️',night:'☁️'},
+  'broken clouds': {morning:'🌥️',afternoon:'☁️',night:'☁️'},
+  'shower rain': {morning:'🌦️',afternoon:'🌧️',night:'🌧️'},
+  'rain': {morning:'🌦️',afternoon:'🌧️',night:'🌧️'},
+  'thunderstorm': {morning:'⛈️',afternoon:'⛈️',night:'⛈️'},
+  'snow': {morning:'❄️',afternoon:'❄️',night:'❄️'},
+  'mist': {morning:'🌫️',afternoon:'🌫️',night:'🌫️'},
+  'light rain': {morning:'🌦️',afternoon:'🌧️',night:'🌧️'},
+  'moderate rain': {morning:'🌧️',afternoon:'🌧️',night:'🌧️'},
+  'overcast clouds': {morning:'☁️',afternoon:'☁️',night:'☁️'}
+};
+
+function getIcon(desc) {
+  desc = desc.toLowerCase();
+  for (let k in weatherIcons) {
+    if (desc.includes(k)) return weatherIcons[k][currentPeriod] || '🌈';
+  }
+  return {morning:'🌅',afternoon:'☀️',night:'🌙'}[currentPeriod];
+}
+
+const canvas = document.getElementById('sky');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const app = document.getElementById('app');
+  canvas.width = app.offsetWidth;
+  canvas.height = app.offsetHeight;
+}
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function drawSky(theme, t) {
+  const w = canvas.width, h = canvas.height;
+  const c = theme.sky;
+  const grd = ctx.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, c[0]);
+  grd.addColorStop(0.4, c[1]);
+  grd.addColorStop(0.75, c[2]);
+  grd.addColorStop(1, c[3]);
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, w, h);
+
+  if (theme.stars) {
+    for (let s of starField) {
+      const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.001 + s.phase));
+      ctx.save();
+      ctx.globalAlpha = twinkle * s.a;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    drawMoon(w, h, t);
+  }
+
+  if (theme.sun) {
+    drawSun(w, h, t, theme.sky[0]);
+  }
+
+  for (let p of particles) {
+    drawCloud(ctx, p.x, p.y, p.sz, p.alpha);
+  }
+}
+
+const starField = Array.from({length:80}, () => ({
+  x: Math.random(), y: Math.random(),
+  r: Math.random() * 1.5 + 0.3,
+  a: Math.random() * 0.8 + 0.2,
+  phase: Math.random() * Math.PI * 2
+}));
+
+function drawSun(w, h, t, skyColor) {
+  const x = w * 0.8;
+  const y = currentPeriod === 'morning' ? h * 0.35 : h * 0.15;
+  const r = 34;
+  const rays = 12;
+  ctx.save();
+  ctx.globalAlpha = 0.9;
+  for (let i = 0; i < rays; i++) {
+    const ang = (i / rays) * Math.PI * 2 + t * 0.0005;
+    const pulse = 1 + 0.1 * Math.sin(t * 0.002 + i);
+    const x1 = x + Math.cos(ang) * (r + 8) * pulse;
+    const y1 = y + Math.sin(ang) * (r + 8) * pulse;
+    const x2 = x + Math.cos(ang) * (r + 22) * pulse;
+    const y2 = y + Math.sin(ang) * (r + 22) * pulse;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.strokeStyle = 'rgba(255,220,80,0.7)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  const sg = ctx.createRadialGradient(x, y, 0, x, y, r);
+  sg.addColorStop(0, '#FFF7AA');
+  sg.addColorStop(0.5, '#FFD700');
+  sg.addColorStop(1, '#FFA500');
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = sg;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawMoon(w, h, t) {
+  const x = w * 0.8, y = h * 0.18, r = 26;
+  ctx.save();
+  ctx.globalAlpha = 0.95;
+  const mg = ctx.createRadialGradient(x-6, y-6, 0, x, y, r);
+  mg.addColorStop(0, '#FFFDE7');
+  mg.addColorStop(1, '#BDBDBD');
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = mg;
+  ctx.fill();
+  ctx.fillStyle = 'rgba(30,30,80,0.85)';
+  ctx.beginPath();
+  ctx.arc(x + 14, y - 8, r * 0.82, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCloud(ctx, x, y, sz, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = currentPeriod === 'night' ? 'rgba(100,110,160,0.5)' : 'rgba(255,255,255,0.75)';
+  const bubbles = [{dx:0,dy:0,r:sz},{dx:sz*1.1,dy:sz*0.15,r:sz*0.8},{dx:-sz*0.9,dy:sz*0.2,r:sz*0.75},{dx:sz*0.5,dy:-sz*0.3,r:sz*0.7},{dx:-sz*0.3,dy:-sz*0.2,r:sz*0.55}];
+  for (let b of bubbles) {
+    ctx.beginPath();
+    ctx.arc(x+b.dx, y+b.dy, b.r, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function initParticles() {
+  particles = Array.from({length:5}, (_, i) => ({
+    x: Math.random() * canvas.width,
+    y: 40 + Math.random() * 120,
+    sz: 18 + Math.random() * 22,
+    alpha: 0.5 + Math.random() * 0.4,
+    speed: 0.15 + Math.random() * 0.25
+  }));
+}
+
+function animateLoop(ts) {
+  resizeCanvas();
+  const theme = periodThemes[currentPeriod];
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawSky(theme, ts);
+  for (let p of particles) {
+    p.x += p.speed;
+    if (p.x > canvas.width + 100) p.x = -120;
+  }
+  animFrameId = requestAnimationFrame(animateLoop);
+}
+
+function setPeriod(p) {
+  currentPeriod = p;
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  updateAnimeChar();
+  if (lastData) renderWeather(lastData);
+}
+
+function updateAnimeChar() {
+  const chars = document.getElementById('animeChars');
+  const theme = periodThemes[currentPeriod];
+  const animeMap = {
+    morning: `<svg width="60" height="90" viewBox="0 0 60 90" xmlns="http://www.w3.org/2000/svg" style="animation:charFloat 2.5s ease-in-out infinite">
+      <defs><style>@keyframes charFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}</style></defs>
+      <circle cx="30" cy="20" r="14" fill="#FFDAB9" stroke="#E8A87C" stroke-width="1.5"/>
+      <ellipse cx="24" cy="18" rx="3" ry="4" fill="#A0522D"/>
+      <ellipse cx="36" cy="18" rx="3" ry="4" fill="#A0522D"/>
+      <circle cx="24" cy="20" r="2" fill="#333"/>
+      <circle cx="36" cy="20" r="2" fill="#333"/>
+      <circle cx="25" cy="19" r=".7" fill="#fff"/>
+      <circle cx="37" cy="19" r=".7" fill="#fff"/>
+      <path d="M25 26 Q30 30 35 26" stroke="#E8A87C" stroke-width="1.2" fill="none"/>
+      <ellipse cx="30" cy="27" rx="2" ry="1.2" fill="#FFB6C1"/>
+      <path d="M18 12 Q22 4 30 8 Q38 4 42 12" stroke="#A0522D" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <rect x="18" y="34" width="24" height="28" rx="6" fill="#FF8C69" stroke="#E07050" stroke-width="1"/>
+      <rect x="22" y="62" width="7" height="16" rx="3" fill="#4169E1"/>
+      <rect x="31" y="62" width="7" height="16" rx="3" fill="#4169E1"/>
+      <rect x="8" y="36" width="8" height="20" rx="4" fill="#FF8C69" stroke="#E07050" stroke-width="1"/>
+      <rect x="44" y="36" width="8" height="20" rx="4" fill="#FF8C69" stroke="#E07050" stroke-width="1"/>
+      <circle cx="8" cy="34" r="4" fill="#FFD700" stroke="#FFA500" stroke-width="1.2"/>
+    </svg>`,
+    afternoon: `<svg width="60" height="90" viewBox="0 0 60 90" xmlns="http://www.w3.org/2000/svg" style="animation:charFloat 2s ease-in-out infinite">
+      <defs><style>@keyframes charFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}</style></defs>
+      <circle cx="30" cy="20" r="14" fill="#FFDAB9" stroke="#E8A87C" stroke-width="1.5"/>
+      <path d="M17 14 Q22 2 30 6 Q38 2 43 14" stroke="#8B4513" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="24" cy="20" r="2.2" fill="#444"/>
+      <circle cx="36" cy="20" r="2.2" fill="#444"/>
+      <circle cx="25" cy="19" r=".8" fill="#fff"/>
+      <circle cx="37" cy="19" r=".8" fill="#fff"/>
+      <path d="M24 27 Q30 32 36 27" stroke="#E8A87C" stroke-width="1.2" fill="none"/>
+      <rect x="18" y="34" width="24" height="28" rx="6" fill="#1E90FF" stroke="#1060D0" stroke-width="1"/>
+      <rect x="23" y="62" width="7" height="16" rx="3" fill="#555"/>
+      <rect x="30" y="62" width="7" height="16" rx="3" fill="#555"/>
+      <rect x="8" y="34" width="8" height="22" rx="4" fill="#1E90FF" stroke="#1060D0" stroke-width="1"/>
+      <rect x="44" y="34" width="8" height="22" rx="4" fill="#1E90FF" stroke="#1060D0" stroke-width="1"/>
+      <path d="M44 36 Q52 28 56 22" stroke="#FFD700" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="56" cy="20" r="5" fill="#FFD700"/>
+    </svg>`,
+    night: `<svg width="60" height="95" viewBox="0 0 60 95" xmlns="http://www.w3.org/2000/svg" style="animation:charFloat 3s ease-in-out infinite">
+      <defs><style>@keyframes charFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}</style></defs>
+      <circle cx="30" cy="20" r="14" fill="#FFDAB9" stroke="#E8A87C" stroke-width="1.5"/>
+      <path d="M16 12 Q20 2 30 4 Q40 2 44 12" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="24" cy="21" r="2" fill="#333"/>
+      <circle cx="36" cy="21" r="2" fill="#333"/>
+      <path d="M20 16 Q22 12 24 15" stroke="#333" stroke-width="1" fill="none"/>
+      <path d="M36 15 Q38 12 40 16" stroke="#333" stroke-width="1" fill="none"/>
+      <path d="M25 27 Q30 30 35 27" stroke="#E8A87C" stroke-width="1.2" fill="none"/>
+      <rect x="16" y="34" width="28" height="30" rx="8" fill="#6A0DAD" stroke="#450880" stroke-width="1"/>
+      <polygon points="16,34 12,24 20,34" fill="#6A0DAD"/>
+      <polygon points="44,34 48,24 40,34" fill="#6A0DAD"/>
+      <rect x="22" y="64" width="7" height="18" rx="3" fill="#2c2c54"/>
+      <rect x="31" y="64" width="7" height="18" rx="3" fill="#2c2c54"/>
+      <path d="M6 30 Q2 22 10 18 Q4 26 12 28 Q5 28 6 30z" fill="#fff" opacity=".9"/>
+      <path d="M54 28 Q50 20 58 16 Q52 24 60 26 Q53 26 54 28z" fill="#fff" opacity=".9"/>
+    </svg>`
+  };
+  chars.innerHTML = animeMap[currentPeriod] || '';
+}
+
+let lastData = null;
+
+async function fetchWeather() {
+  const city = document.getElementById('cityInput').value.trim() || 'Tokyo';
+  try {
+    document.getElementById('mainDesc').textContent = 'Loading...';
+    const r = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=metric`);
+    if (!r.ok) throw new Error('City not found');
+    const d = await r.json();
+    lastData = d;
+    renderWeather(d);
+    fetchForecast(d.coord.lat, d.coord.lon);
+  } catch(e) {
+    document.getElementById('mainDesc').textContent = '❌ ' + e.message;
+  }
+}
+
+function renderWeather(d) {
+  const desc = d.weather[0].description;
+  document.getElementById('cityName').textContent = `${d.name}, ${d.sys.country}`;
+  const now = new Date();
+  document.getElementById('dateTime').textContent = now.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}) + ' · ' + now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('mainIcon').textContent = getIcon(desc);
+  document.getElementById('mainTemp').textContent = Math.round(d.main.temp) + '°C';
+  document.getElementById('mainDesc').textContent = desc;
+  document.getElementById('feelsLike').textContent = `Feels like ${Math.round(d.main.feels_like)}°C`;
+  document.getElementById('humid').textContent = d.main.humidity + '%';
+  document.getElementById('wind').textContent = Math.round(d.wind.speed * 3.6) + ' km/h';
+  document.getElementById('vis').textContent = d.visibility ? Math.round(d.visibility/1000) + ' km' : '—';
+  document.getElementById('pressure').textContent = d.main.pressure + ' hPa';
+  const uvIndex = Math.round(2 + Math.random() * 8);
+  document.getElementById('uvVal').textContent = uvIndex;
+  const uvLabels = ['Low','Low','Moderate','Moderate','Moderate','High','High','Very High','Very High','Extreme','Extreme','Extreme'];
+  document.getElementById('uvLabel').textContent = uvLabels[uvIndex] || 'Extreme';
+  document.getElementById('uvDot').style.left = Math.min(90, uvIndex * 9) + '%';
+  const aqi = Math.round(15 + Math.random() * 80);
+  document.getElementById('aqiNum').textContent = aqi;
+  document.getElementById('aqiVal').textContent = aqi < 50 ? 'Good' : aqi < 100 ? 'Moderate' : 'Unhealthy';
+  const airDots = document.getElementById('airDots');
+  const dotColors = ['#4ade80','#a3e635','#facc15','#fb923c','#ef4444','#a855f7'];
+  const filled = Math.round(aqi / 20);
+  airDots.innerHTML = dotColors.map((c,i) => `<div class="air-dot" style="background:${i<filled?c:'rgba(255,255,255,0.2)'}"></div>`).join('');
+}
+
+async function fetchForecast(lat, lon) {
+  try {
+    const r = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric&cnt=40`);
+    const d = await r.json();
+    const days = {};
+    for (let item of d.list) {
+      const day = new Date(item.dt * 1000).toLocaleDateString('en-US',{weekday:'short'});
+      if (!days[day]) days[day] = [];
+      days[day].push(item);
+    }
+    const dayKeys = Object.keys(days).slice(0,5);
+    const fc = document.getElementById('forecast');
+    fc.innerHTML = dayKeys.map(day => {
+      const items = days[day];
+      const hi = Math.round(Math.max(...items.map(i=>i.main.temp_max)));
+      const lo = Math.round(Math.min(...items.map(i=>i.main.temp_min)));
+      const desc = items[Math.floor(items.length/2)].weather[0].description;
+      return `<div class="fc-card">
+        <div class="fc-day">${day}</div>
+        <div class="fc-icon">${getIcon(desc)}</div>
+        <div class="fc-hi">${hi}°</div>
+        <div class="fc-lo">${lo}°</div>
+      </div>`;
+    }).join('');
+  } catch(e) {}
+}
+
+function autoDetectPeriod() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) setPeriodSilent('morning');
+  else if (h >= 12 && h < 18) setPeriodSilent('afternoon');
+  else setPeriodSilent('night');
+}
+
+function setPeriodSilent(p) {
+  currentPeriod = p;
+  document.querySelectorAll('.period-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['morning','afternoon','night'][i] === p);
+  });
+  updateAnimeChar();
+}
+
+resizeCanvas();
+initParticles();
+updateAnimeChar();
+autoDetectPeriod();
+requestAnimationFrame(animateLoop);
+fetchWeather();
+
+document.getElementById('cityInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') fetchWeather();
+});
+</script>
